@@ -42,3 +42,11 @@ next-env.d.ts
 
 .env
 backend/.venv/
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Python testing/cache
+.pytest_cache/
+.mypy_cache/
