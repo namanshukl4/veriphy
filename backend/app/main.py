@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from app.routes.students import router as students_router
+from app.routes.security_officers import router as security_officers_router
 
 
 app = FastAPI(
@@ -10,12 +11,13 @@ app = FastAPI(
 )
 
 
+app.include_router(students_router)
+app.include_router(security_officers_router)
+
+
 @app.get("/health")
 def health_check():
     return {
         "status": "ok",
         "service": "veriphy-api",
     }
-
-
-app.include_router(students_router)
