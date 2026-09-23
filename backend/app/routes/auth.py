@@ -8,6 +8,11 @@ from app.core.security import create_access_token, verify_password
 from app.db.session import get_db
 from app.models.security_officer import SecurityOfficer
 from app.schemas.auth import LoginRequest, TokenResponse
+from app.core.security import (
+    create_access_token,
+    get_current_officer,
+    verify_password,
+)
 
 
 router = APIRouter(
@@ -53,4 +58,15 @@ def login(
     return {
         "access_token": access_token,
         "token_type": "bearer",
+    }
+@router.get("/me")
+def get_my_profile(
+    current_officer: SecurityOfficer = Depends(get_current_officer),
+):
+    return {
+        "id": current_officer.id,
+        "name": current_officer.name,
+        "email": current_officer.email,
+        "role": current_officer.role,
+        "is_active": current_officer.is_active,
     }
