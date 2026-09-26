@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from app.routes.students import router as students_router
 from app.routes.security_officers import router as security_officers_router
 from app.routes.auth import router as auth_router
-
+from app.routes.verification import router as verification_router
 
 app = FastAPI(
     title="Veriphy API",
@@ -15,6 +15,7 @@ app = FastAPI(
 app.include_router(students_router)
 app.include_router(security_officers_router)
 app.include_router(auth_router)
+app.include_router(verification_router)
 
 
 @app.get("/health")

@@ -4,7 +4,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import create_access_token, verify_password
 from app.db.session import get_db
 from app.models.security_officer import SecurityOfficer
 from app.schemas.auth import LoginRequest, TokenResponse
