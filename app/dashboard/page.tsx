@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -8,28 +11,73 @@ import {
   Users,
 } from "lucide-react";
 
-const stats = [
-  {
-    label: "Today's verifications",
-    value: "124",
-    change: "+12.4%",
-    icon: ScanFace,
-  },
-  {
-    label: "Identity matches",
-    value: "117",
-    change: "94.3%",
-    icon: ShieldCheck,
-  },
-  {
-    label: "Students verified",
-    value: "1,284",
-    change: "+8.2%",
-    icon: Users,
-  },
-];
-
+type Verification = {
+  id: number;
+  student_id: number | null;
+  registration_number: string | null;
+  student_name: string | null;
+  decision: string;
+  confidence_score: number | null;
+  created_at: string;
+};
 export default function DashboardPage() {
+  const [verifications, setVerifications] = useState<Verification[]>([]);
+  const [verificationError, setVerificationError] = useState("");
+  const today = new Date().toDateString();
+
+  const todaysVerifications = verifications.filter(
+    (verification) =>
+      new Date(verification.created_at).toDateString() === today,
+  ).length;
+
+  const identityMatches = verifications.filter(
+    (verification) =>
+      verification.decision.toLowerCase() === "verified",
+  ).length;
+
+  const studentsVerified = new Set(
+    verifications
+      .filter(
+        (verification) =>
+          verification.decision.toLowerCase() === "verified" &&
+          verification.student_id !== null,
+      )
+      .map((verification) => verification.student_id),
+  ).size;
+
+  useEffect(() => {
+    async function loadVerifications() {
+      const token = localStorage.getItem("veriphy_access_token");
+
+      if (!token) {
+        setVerificationError("Authentication required.");
+        return;
+      }
+
+      try {
+        const response = await fetch("http://localhost:8000/verification/", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          setVerificationError(data.detail || "Unable to load verification records.");
+          return;
+        }
+
+        setVerifications(data);
+      } catch {
+        setVerificationError("Unable to connect to the Veriphy server.");
+      }
+    }
+
+    loadVerifications();
+  }, []);
+
+
   return (
     <main className="min-h-screen bg-[#05070a] text-white">
       {/* Sidebar */}
@@ -130,7 +178,26 @@ export default function DashboardPage() {
 
           {/* Stats */}
           <div className="grid gap-4 md:grid-cols-3">
-            {stats.map((stat) => {
+            {[
+              {
+                label: "Today's verifications",
+                value: todaysVerifications.toString(),
+                change: "Today",
+                icon: ScanFace,
+              },
+              {
+                label: "Identity matches",
+                value: identityMatches.toString(),
+                change: "Verified",
+                icon: ShieldCheck,
+              },
+              {
+                label: "Students verified",
+                value: studentsVerified.toString(),
+                change: "Unique students",
+                icon: Users,
+              },
+            ].map((stat) => {
               const Icon = stat.icon;
 
               return (
@@ -207,36 +274,37 @@ export default function DashboardPage() {
             </div>
 
             <div className="divide-y divide-white/[0.05]">
-              <VerificationRow
-                registration="23BCE8831"
-                name="Naman Shukla"
-                confidence="96.8%"
-                time="09:42"
-                status="Verified"
-              />
-
-              <VerificationRow
-                registration="23BCE8262"
-                name="Drashti madhiwala"
-                confidence="94.2%"
-                time="09:38"
-                status="Verified"
-              />
-
-              <VerificationRow
-                registration="23BCE7877"
-                name="Milind Bansal"
-                confidence="61.4%"
-                time="09:31"
-                status="Review"
-              />
-              <VerificationRow
-                registration="23BCE7971"
-                name="Dcosta Arvin"
-                confidence="97.4%"
-                time="10:44"
-                status="Review"
-              />
+              {verificationError ? (
+                <div className="px-5 py-6 text-xs text-red-300">
+                  {verificationError}
+                </div>
+              ) : verifications.length === 0 ? (
+                <div className="px-5 py-6 text-xs text-white/30">
+                  No verification records found.
+                </div>
+              ) : (
+                verifications.map((verification) => (
+                  <VerificationRow
+                    key={verification.id}
+                    registration={verification.registration_number ?? "N/A"}
+                    name={verification.student_name ?? "Unknown student"}
+                    confidence={
+                      verification.confidence_score !== null
+                        ? `${(verification.confidence_score * 100).toFixed(1)}%`
+                        : "N/A"
+                    }
+                    time={new Date(verification.created_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                    status={
+                      verification.decision.toLowerCase() === "verified"
+                        ? "Verified"
+                        : "Review"
+                    }
+                  />
+                ))
+              )}
             </div>
           </div>
         </section>

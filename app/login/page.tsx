@@ -13,24 +13,48 @@ import {
 export default function LoginPage() {
   const router = useRouter();
 
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function handleLogin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
 
-    setError("");
+  setError("");
 
-    if (!username || !password) {
-      setError("Please enter your security credentials.");
+  if (!email || !password) {
+    setError("Please enter your security credentials.");
+    return;
+  }
+
+  try {
+    const response = await fetch("http://localhost:8000/auth/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email,
+        password,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      setError(data.detail || "Authentication failed.");
       return;
     }
 
-    // Temporary mock authentication.
-    // This will later be replaced by our FastAPI authentication API.
+    localStorage.setItem("veriphy_access_token", data.access_token);
+
     router.push("/dashboard");
+  } catch {
+    setError(
+      "Unable to connect to the Veriphy server. Please try again.",
+    );
   }
+}
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#05070a] text-white">
@@ -90,28 +114,28 @@ export default function LoginPage() {
           {/* Login card */}
           <div className="glass-panel rounded-3xl p-6 shadow-2xl shadow-black/40 sm:p-8">
             <form onSubmit={handleLogin} className="space-y-5">
-              {/* Username */}
-              <div>
-                <label
-                  htmlFor="username"
-                  className="mb-2 block text-xs font-medium text-white/50"
-                >
-                  Security ID
-                </label>
+          {/* Security Email */}
+          <div>
+            <label
+              htmlFor="email"
+              className="mb-2 block text-xs font-medium text-white/50"
+            >
+            Security Email
+            </label>
 
-                <div className="relative">
-                  <UserRound className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/25" />
+          <div className="relative">
+            <UserRound className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/25" />
 
-                  <input
-                    id="username"
-                    type="text"
-                    value={username}
-                    onChange={(event) => setUsername(event.target.value)}
-                    placeholder="Enter your security ID"
-                    className="h-12 w-full rounded-xl border border-white/[0.08] bg-black/20 pl-11 pr-4 text-sm text-white outline-none transition-all placeholder:text-white/20 focus:border-blue-400/40 focus:bg-white/[0.04]"
-                  />
-                </div>
-              </div>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Enter your security email"
+              className="h-12 w-full rounded-xl border border-white/[0.08] bg-black/20 pl-11 pr-4 text-sm text-white outline-none transition-all placeholder:text-white/20 focus:border-blue-400/40 focus:bg-white/[0.04]"
+            />
+          </div>
+        </div>
 
               {/* Password */}
               <div>

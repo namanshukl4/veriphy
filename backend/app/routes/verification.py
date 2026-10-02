@@ -11,6 +11,7 @@ from app.models.verification import VerificationRecord
 from app.schemas.verification import (
     VerificationCreate,
     VerificationResponse,
+    VerificationDashboardResponse,
 )
 
 
@@ -64,3 +65,43 @@ def create_verification(
     db.refresh(verification)
 
     return verification
+
+
+@router.get(
+    "/",
+    response_model=list[VerificationDashboardResponse],
+)
+def get_verifications(
+    current_officer: SecurityOfficer = Depends(get_current_officer),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(
+            VerificationRecord,
+            Student.registration_number,
+            Student.name,
+        )
+        .outerjoin(
+            Student,
+            VerificationRecord.student_id == Student.id,
+        )
+        .where(
+            VerificationRecord.officer_id == current_officer.id,
+        )
+        .order_by(
+            VerificationRecord.id.desc(),
+        )
+    ).all()
+
+    return [
+        VerificationDashboardResponse(
+            id=verification.id,
+            student_id=verification.student_id,
+            registration_number=registration_number,
+            student_name=student_name,
+            decision=verification.decision,
+            confidence_score=verification.confidence_score,
+            created_at=verification.created_at,
+        )
+        for verification, registration_number, student_name in rows
+    ]
