@@ -1,4 +1,4 @@
-services:
+﻿services:
   postgres:
     image: pgvector/pgvector:pg16
     container_name: veriphy-postgres
@@ -39,10 +39,14 @@ services:
     ports:
       - "8000:8000"
 
+
+    volumes:
+      - veriphy_insightface_models:/root/.insightface/models
     depends_on:
       postgres:
         condition: service_healthy
 
 
 volumes:
+  veriphy_insightface_models:
   veriphy_postgres_data:

@@ -50,3 +50,16 @@ __pycache__/
 # Python testing/cache
 .pytest_cache/
 .mypy_cache/
+
+# Local environments
+.venv/
+venv/
+
+# Local data and temporary backups
+data/
+backups/
+*.backup-*
+
+# Python cache
+__pycache__/
+*.py[cod]

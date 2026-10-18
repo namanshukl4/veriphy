@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+﻿from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes.students import router as students_router
@@ -6,6 +6,7 @@ from app.routes.security_officers import router as security_officers_router
 from app.routes.auth import router as auth_router
 from app.routes.verification import router as verification_router
 from app.routes.cases import router as cases_router
+from app.routes.face import router as face_router
 
 app = FastAPI(
     title="Veriphy API",
@@ -24,12 +25,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 app.include_router(students_router)
 app.include_router(security_officers_router)
 app.include_router(auth_router)
 app.include_router(verification_router)
 app.include_router(cases_router)
+app.include_router(face_router)
 
 
 @app.get("/health")

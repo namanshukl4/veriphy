@@ -1,514 +1,221 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useState } from "react";
-import {
-  ArrowLeft,
-  Camera,
-  CheckCircle2,
-  Fingerprint,
-  ScanFace,
-  ShieldCheck,
-  Sparkles,
-  UserRound,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  ArrowLeft, Camera, CheckCircle2, Fingerprint, ScanFace,
+  ShieldCheck, UserRound, XCircle
+} from "lucide-react";
 
-type VerificationState =
-  | "ready"
-  | "detecting"
-  | "analyzing"
-  | "verified"
-  | "review";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+type Result = {
+  verification_id: number;
+  decision: "match_candidate" | "manual_review" | "no_match";
+  similarity_score: number;
+  threshold: number;
+  query_detection_score: number;
+  second_best_similarity: number | null;
+  score_is_probability: false;
+  student: {
+    id: number;
+    registration_number: string;
+    name: string;
+    email: string;
+    department: string;
+    year: number;
+  } | null;
+  message: string;
+};
 
 export default function VerifyPage() {
   const router = useRouter();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
-  const [status, setStatus] = useState<VerificationState>("ready");
-
-  function startVerification() {
-    setStatus("detecting");
-  }
-
-  useEffect(() => {
-    if (status !== "detecting") return;
-
-    const timer = setTimeout(() => {
-      setStatus("analyzing");
-    }, 1800);
-
-    return () => clearTimeout(timer);
-  }, [status]);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [preview, setPreview] = useState("");
 
   useEffect(() => {
-    if (status !== "analyzing") return;
+    return () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
 
-    const timer = setTimeout(() => {
-      setStatus("verified");
-    }, 2200);
-
-    return () => clearTimeout(timer);
-  }, [status]);
-
-  function resetVerification() {
-    setStatus("ready");
+  async function startCamera() {
+    setError("");
+    setMessage("");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Camera access is unavailable. Open the app on localhost or HTTPS.");
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCameraReady(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not start the camera.");
+    }
   }
-  function viewResult(){
-    router.push("/verification/result");
+
+  function stopCamera() {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setCameraReady(false);
+  }
+
+  async function captureAndVerify() {
+    setError("");
+    setMessage("");
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth || !video.videoHeight) {
+      setError("Start the camera and wait for the live preview before capturing.");
+      return;
+    }
+
+    const token = localStorage.getItem("veriphy_access_token");
+    if (!token) {
+      setError("Your security session is missing or expired. Please log in again.");
+      return;
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setError("Could not prepare the camera image.");
+      return;
+    }
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.92)
+    );
+    if (!blob) {
+      setError("Could not capture the image. Please try again.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("Sending captured image to the face verification service…");
+
+    try {
+      const form = new FormData();
+      form.append("image", blob, "verification-capture.jpg");
+
+      const response = await fetch(`${API}/face/verify`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string" ? data.detail : "Verification request failed."
+        );
+      }
+
+      const result = data as Result;
+      sessionStorage.setItem("veriphy_latest_face_result", JSON.stringify(result));
+      stopCamera();
+      router.push("/verification/result");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Verification failed.");
+      setMessage("");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <main className="min-h-screen bg-[#05070a] text-white">
-      {/* Header */}
-      <header className="flex h-20 items-center justify-between border-b border-white/[0.07] px-6 lg:px-8">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => router.push("/dashboard")}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-white/40 transition-colors hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
-
+    <main className="min-h-screen bg-[#05070a] px-5 py-8 text-white sm:px-8">
+      <div className="mx-auto max-w-6xl">
+        <header className="mb-8 flex items-center justify-between border-b border-white/[0.08] pb-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
               <Fingerprint className="h-5 w-5 text-blue-400" />
             </div>
-
             <div>
               <div className="text-sm font-semibold">VERIPHY</div>
-              <div className="text-[8px] uppercase tracking-[0.25em] text-white/30">
-                Verification
-              </div>
+              <div className="text-[9px] uppercase tracking-[0.22em] text-white/35">Live face verification</div>
             </div>
           </div>
-        </div>
+          <button onClick={() => router.push("/dashboard")} className="flex items-center gap-2 text-xs text-white/50 hover:text-white">
+            <ArrowLeft className="h-4 w-4" /> Dashboard
+          </button>
+        </header>
 
-        <div className="flex items-center gap-2 text-xs text-white/30">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          Secure session
-        </div>
-      </header>
+        <h1 className="text-3xl font-semibold">Verify student identity</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-white/45">
+          Capture a consenting participant and compare the image against enrolled reference embeddings.
+        </p>
 
-      {/* Main */}
-      <section className="mx-auto max-w-7xl px-6 py-10 lg:px-8">
-        {/* Page heading */}
-        <div className="mb-8">
-          <div className="text-xs font-medium uppercase tracking-[0.18em] text-blue-400">
-            Identity verification
-          </div>
-
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-            Verify student identity
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/30">
-            Capture the student&apos;s face to compare it against the institution&apos;s
-            verified identity records.
-          </p>
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
-          {/* Camera */}
-          <div className="overflow-hidden rounded-3xl border border-white/[0.07] bg-[#080b10]">
-            {/* Camera header */}
-            <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
-              <div className="flex items-center gap-2.5">
-                <Camera className="h-4 w-4 text-white/40" />
-
-                <span className="text-xs font-medium text-white/60">
-                  Camera capture
-                </span>
-              </div>
-
-              <span className="font-mono text-[10px] text-white/20">
-                CAMERA 01
-              </span>
+        <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
+          <section className="rounded-3xl border border-white/[0.08] bg-white/[0.02] p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-sm"><Camera className="h-4 w-4 text-blue-400" /> Camera capture</div>
+              <span className="text-[10px] uppercase tracking-widest text-white/35">{cameraReady ? "Camera active" : "Camera stopped"}</span>
             </div>
 
-            {/* Camera viewport */}
-            <div className="relative aspect-video overflow-hidden bg-[#05070a]">
-              {/* Background grid */}
-              <div className="veriphy-grid absolute inset-0 opacity-30" />
-
-              {/* Ambient glow */}
-              <div className="absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-500/[0.04] blur-3xl" />
-
-              {/* Status */}
-              <div className="absolute left-5 top-5 z-10">
-                <StatusPill status={status} />
-              </div>
-
-              {/* Face guide */}
-              <div className="absolute left-1/2 top-1/2 h-[68%] max-h-[390px] w-[38%] max-w-[250px] -translate-x-1/2 -translate-y-1/2">
-                <div
-                  className={`absolute inset-0 rounded-[48%] border transition-all duration-700 ${
-                    status === "verified"
-                      ? "border-emerald-400/70 shadow-[0_0_50px_rgba(53,211,153,0.12)]"
-                      : status === "analyzing" || status === "detecting"
-                        ? "border-blue-400/70 shadow-[0_0_50px_rgba(91,140,255,0.12)]"
-                        : "border-white/20"
-                  }`}
-                />
-
-                {/* Corner markers */}
-                <Corner className="left-0 top-0 border-l-2 border-t-2" />
-                <Corner className="right-0 top-0 border-r-2 border-t-2" />
-                <Corner className="bottom-0 left-0 border-b-2 border-l-2" />
-                <Corner className="bottom-0 right-0 border-b-2 border-r-2" />
-
-                {/* Simulated face */}
-                <div className="absolute left-1/2 top-1/2 h-[65%] w-[62%] -translate-x-1/2 -translate-y-1/2 rounded-[45%] bg-gradient-to-b from-white/[0.045] to-transparent">
-                  <div className="absolute left-[25%] top-[39%] h-1.5 w-1.5 rounded-full bg-white/20" />
-                  <div className="absolute right-[25%] top-[39%] h-1.5 w-1.5 rounded-full bg-white/20" />
-
-                  <div className="absolute left-1/2 top-[53%] h-7 w-px -translate-x-1/2 bg-white/[0.06]" />
-
-                  <div className="absolute bottom-[22%] left-1/2 h-2 w-9 -translate-x-1/2 rounded-full border-b border-white/[0.08]" />
-                </div>
-
-                {/* Scanning line */}
-                {(status === "detecting" || status === "analyzing") && (
-                  <div className="absolute left-0 right-0 top-1/2 h-px animate-pulse bg-blue-400/70 shadow-[0_0_20px_rgba(91,140,255,0.8)]" />
-                )}
-              </div>
-
-              {/* Camera footer */}
-              <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between">
-                <span className="font-mono text-[10px] text-white/20">
-                  1920 × 1080 · SECURE INPUT
-                </span>
-
-                <span className="flex items-center gap-1.5 text-[10px] text-white/25">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  CAMERA READY
-                </span>
-              </div>
-            </div>
-
-            {/* Capture controls */}
-            <div className="border-t border-white/[0.07] p-5">
-              {status === "ready" && (
-                <button
-                  onClick={startVerification}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold text-black transition-all hover:bg-white/90"
-                >
-                  <ScanFace className="h-4 w-4" />
-                  Capture & verify identity
-                </button>
-              )}
-
-              {(status === "detecting" || status === "analyzing") && (
-                <div className="flex h-12 items-center justify-center gap-3 rounded-xl border border-blue-400/10 bg-blue-400/[0.04] text-sm text-blue-300">
-                  <Sparkles className="h-4 w-4 animate-pulse" />
-                  {status === "detecting"
-                    ? "Detecting face..."
-                    : "Analyzing identity..."}
+            <div className="relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black">
+              <video ref={videoRef} muted playsInline className="h-full w-full object-cover" />
+              {!cameraReady && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/35">
+                  <UserRound className="h-10 w-10" />
+                  <p className="text-xs">Start the camera to see the live preview</p>
                 </div>
               )}
-
-              {status === "verified" && (
-  <div className="flex gap-2">
-    <button
-      onClick={resetVerification}
-      className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] text-sm font-medium text-white/60 transition-all hover:bg-white/[0.06] hover:text-white"
-    >
-      Verify another
-    </button>
-
-    <button
-      onClick={viewResult}
-      className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold text-black transition-all hover:bg-white/90"
-    >
-      View result
-    </button>
-  </div>
-)}
             </div>
-          </div>
+            <canvas ref={canvasRef} className="hidden" />
 
-          {/* Right panel */}
-          <div className="space-y-6">
-            {/* Verification status */}
-            <div className="rounded-3xl border border-white/[0.07] bg-white/[0.02] p-6">
-              <div className="text-[10px] uppercase tracking-[0.18em] text-white/25">
-                Verification status
-              </div>
-
-              <div className="mt-5">
-                <VerificationStatus status={status} />
-              </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <button type="button" onClick={startCamera} disabled={busy} className="h-12 rounded-xl border border-white/10 bg-white/[0.04] text-sm hover:bg-white/[0.08] disabled:opacity-40">
+                Start camera
+              </button>
+              <button type="button" onClick={captureAndVerify} disabled={!cameraReady || busy} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold text-black disabled:opacity-40">
+                <ScanFace className="h-4 w-4" /> {busy ? "Verifying…" : "Capture & verify"}
+              </button>
             </div>
+            <button type="button" onClick={stopCamera} disabled={!cameraReady || busy} className="mt-3 w-full py-2 text-xs text-white/40 hover:text-white disabled:opacity-30">
+              Stop camera
+            </button>
 
-            {/* Process */}
-            <div className="rounded-3xl border border-white/[0.07] bg-white/[0.02] p-6">
-              <div className="text-[10px] uppercase tracking-[0.18em] text-white/25">
-                Verification pipeline
-              </div>
+            {message && <div className="mt-4 rounded-xl border border-blue-400/20 bg-blue-400/[0.04] p-3 text-xs leading-5 text-blue-200">{message}</div>}
+            {error && <div role="alert" className="mt-4 flex gap-2 rounded-xl border border-red-400/20 bg-red-400/[0.04] p-3 text-xs leading-5 text-red-300"><XCircle className="h-4 w-4 shrink-0" />{error}</div>}
+          </section>
 
-              <div className="mt-5 space-y-4">
-                <PipelineStep
-                  number="01"
-                  label="Face detection"
-                  active={status !== "ready"}
-                  completed={
-                    status === "analyzing" || status === "verified"
-                  }
-                />
-
-                <PipelineStep
-                  number="02"
-                  label="Feature extraction"
-                  active={status === "analyzing" || status === "verified"}
-                  completed={status === "verified"}
-                />
-
-                <PipelineStep
-                  number="03"
-                  label="Identity matching"
-                  active={status === "verified"}
-                  completed={status === "verified"}
-                />
-
-                <PipelineStep
-                  number="04"
-                  label="Verification decision"
-                  active={status === "verified"}
-                  completed={status === "verified"}
-                />
-              </div>
+          <aside className="space-y-5">
+            <div className="rounded-3xl border border-white/[0.08] bg-white/[0.02] p-6">
+              <ShieldCheck className="h-5 w-5 text-blue-400" />
+              <h2 className="mt-4 text-sm font-semibold">Verification pipeline</h2>
+              <ul className="mt-5 space-y-4 text-xs text-white/55">
+                <li className="flex items-center gap-3"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> Face detection and embedding</li>
+                <li className="flex items-center gap-3"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> Compare with enrolled samples</li>
+                <li className="flex items-center gap-3"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> Apply threshold and ambiguity rule</li>
+                <li className="flex items-center gap-3"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> Save the verification result</li>
+              </ul>
             </div>
-
-            {/* Security notice */}
-            <div className="rounded-2xl border border-blue-400/10 bg-blue-400/[0.03] p-5">
-              <div className="flex gap-3">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
-
-                <div>
-                  <div className="text-xs font-medium text-blue-300">
-                    Controlled verification
-                  </div>
-
-                  <p className="mt-1.5 text-[11px] leading-5 text-white/30">
-                    AI results are confidence-based and intended to assist
-                    authorized personnel. Low-confidence matches can be
-                    escalated for manual review.
-                  </p>
-                </div>
-              </div>
+            <div className="rounded-2xl border border-blue-400/15 bg-blue-400/[0.035] p-4 text-xs leading-5 text-white/50">
+              Similarity is a raw cosine score, not a probability or proof of identity. Treat matches as candidates and use human review for consequential decisions.
             </div>
-          </div>
+          </aside>
         </div>
-
-        {/* Bottom note */}
-        <div className="mt-6 flex items-center gap-2 text-[10px] text-white/20">
-          <UserRound className="h-3 w-3" />
-          Verification session is associated with the currently authenticated
-          security officer.
-        </div>
-      </section>
+      </div>
     </main>
-  );
-}
-
-function StatusPill({ status }: { status: VerificationState }) {
-  const config = {
-    ready: {
-      label: "READY",
-      color: "text-white/50",
-      dot: "bg-white/30",
-    },
-    detecting: {
-      label: "FACE DETECTED",
-      color: "text-blue-300",
-      dot: "bg-blue-400",
-    },
-    analyzing: {
-      label: "ANALYZING",
-      color: "text-blue-300",
-      dot: "bg-blue-400",
-    },
-    verified: {
-      label: "VERIFIED",
-      color: "text-emerald-300",
-      dot: "bg-emerald-400",
-    },
-    review: {
-      label: "MANUAL REVIEW",
-      color: "text-amber-300",
-      dot: "bg-amber-400",
-    },
-  };
-
-  const current = config[status];
-
-  return (
-    <div className="flex items-center gap-2 rounded-full border border-white/10 bg-black/40 px-3 py-1.5 backdrop-blur">
-      <span className={`h-1.5 w-1.5 rounded-full ${current.dot}`} />
-
-      <span
-        className={`text-[10px] font-medium tracking-wider ${current.color}`}
-      >
-        {current.label}
-      </span>
-    </div>
-  );
-}
-
-function Corner({ className }: { className: string }) {
-  return (
-    <div
-      className={`absolute h-7 w-7 border-blue-400/70 ${className}`}
-    />
-  );
-}
-
-function PipelineStep({
-  number,
-  label,
-  active,
-  completed,
-}: {
-  number: string;
-  label: string;
-  active: boolean;
-  completed: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-3">
-      <div
-        className={`flex h-7 w-7 items-center justify-center rounded-lg border text-[9px] font-mono ${
-          completed
-            ? "border-emerald-400/20 bg-emerald-400/[0.06] text-emerald-400"
-            : active
-              ? "border-blue-400/20 bg-blue-400/[0.06] text-blue-400"
-              : "border-white/[0.07] bg-white/[0.02] text-white/20"
-        }`}
-      >
-        {completed ? (
-          <CheckCircle2 className="h-3.5 w-3.5" />
-        ) : (
-          number
-        )}
-      </div>
-
-      <span
-        className={`text-xs ${
-          active ? "text-white/70" : "text-white/25"
-        }`}
-      >
-        {label}
-      </span>
-    </div>
-  );
-}
-
-function VerificationStatus({
-  status,
-}: {
-  status: VerificationState;
-}) {
-  if (status === "verified") {
-    return (
-      <div>
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/[0.07]">
-            <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-          </div>
-
-          <div>
-            <div className="text-sm font-semibold text-emerald-300">
-              Identity verified
-            </div>
-
-            <div className="mt-1 text-[10px] text-white/25">
-              High confidence match
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-6">
-          <div className="text-2xl font-semibold tracking-tight">
-            Naman Shukla
-          </div>
-
-          <div className="mt-1 font-mono text-[10px] text-white/25">
-            23BCE8831
-          </div>
-        </div>
-
-        <div className="mt-6">
-          <div className="flex items-center justify-between text-[10px]">
-            <span className="text-white/30">
-              Match confidence
-            </span>
-
-            <span className="text-emerald-300">
-              96.8%
-            </span>
-          </div>
-
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-            <div className="h-full w-[96.8%] rounded-full bg-gradient-to-r from-blue-500 to-emerald-400" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === "detecting") {
-    return (
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full border border-blue-400/20 bg-blue-400/[0.06]">
-          <ScanFace className="h-5 w-5 animate-pulse text-blue-400" />
-        </div>
-
-        <div>
-          <div className="text-sm font-semibold text-blue-300">
-            Face detected
-          </div>
-
-          <div className="mt-1 text-[10px] text-white/25">
-            Preparing biometric analysis
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === "analyzing") {
-    return (
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full border border-blue-400/20 bg-blue-400/[0.06]">
-          <Sparkles className="h-5 w-5 animate-pulse text-blue-400" />
-        </div>
-
-        <div>
-          <div className="text-sm font-semibold text-blue-300">
-            Analyzing identity
-          </div>
-
-          <div className="mt-1 text-[10px] text-white/25">
-            Comparing facial features with records
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-3">
-      <div className="flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03]">
-        <ScanFace className="h-5 w-5 text-white/30" />
-      </div>
-
-      <div>
-        <div className="text-sm font-semibold text-white/70">
-          Ready to scan
-        </div>
-
-        <div className="mt-1 text-[10px] text-white/25">
-          Position the student&apos;s face inside the frame
-        </div>
-      </div>
-    </div>
   );
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
@@ -115,7 +115,7 @@ export default function Home() {
               </div>
 
               <span className="font-mono text-[10px] tracking-wider text-white/25">
-                SESSION #SV-2026-00482
+                SESSION #Not generated
               </span>
             </div>
 
@@ -179,10 +179,10 @@ export default function Home() {
 
                   <div className="mt-8">
                     <div className="text-2xl font-semibold tracking-tight">
-                      Naman Shukla
+                      No student selected
                     </div>
                     <div className="mt-1 font-mono text-xs text-white/35">
-                      23BCE8831
+                      —
                     </div>
                   </div>
 
@@ -192,12 +192,12 @@ export default function Home() {
                         Match confidence
                       </span>
                       <span className="font-mono text-xs text-white/70">
-                        96.8%
+                        Not available
                       </span>
                     </div>
 
                     <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                      <div className="h-full w-[96.8%] rounded-full bg-gradient-to-r from-blue-500 to-emerald-400" />
+                      <div className="h-full w-[Not available] rounded-full bg-gradient-to-r from-blue-500 to-emerald-400" />
                     </div>
                   </div>
                 </div>
@@ -273,7 +273,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="relative z-10 border-t border-white/[0.06]">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-8 text-xs text-white/25 sm:flex-row sm:items-center sm:justify-between lg:px-8">
-          <div>VERIPHY · SMART STUDENT IDENTITY VERIFICATION</div>
+          <div>VERIPHY Â· SMART STUDENT IDENTITY VERIFICATION</div>
 
           <div className="flex items-center gap-2">
             <Activity className="h-3.5 w-3.5 text-emerald-400" />

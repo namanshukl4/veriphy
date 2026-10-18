@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException
+﻿from fastapi import APIRouter, Depends, HTTPException
+from app.core.security import get_current_officer
+from app.models.security_officer import SecurityOfficer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,6 +18,7 @@ router = APIRouter(
 @router.post("/", response_model=StudentResponse, status_code=201)
 def create_student(
     student_data: StudentCreate,
+    current_officer: SecurityOfficer = Depends(get_current_officer),
     db: Session = Depends(get_db),
 ):
     # Check if registration number already exists

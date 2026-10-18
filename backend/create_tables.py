@@ -1,11 +1,12 @@
-from app.db.base import Base
+﻿from app.db.base import Base
 from app.db.session import engine
-from backend.app.models import (
+from app.models import (
     Student,
     SecurityOfficer,
     VerificationRecord,
     Case,
     AuditLog,
+    FaceEmbedding,
 )
 
 

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -108,16 +108,19 @@ export default function DashboardPage() {
             <NavItem
               icon={ScanFace}
               label="Verify Student"
+              href="/verify"
             />
 
             <NavItem
               icon={Users}
               label="Students"
+              href="/students/register"
             />
 
             <NavItem
               icon={ShieldCheck}
               label="Verification Cases"
+              href="/cases"
             />
           </nav>
 
@@ -317,13 +320,17 @@ function NavItem({
   icon: Icon,
   label,
   active = false,
+  href,
 }: {
   icon: React.ElementType;
   label: string;
   active?: boolean;
+  href?: string;
 }) {
   return (
     <button
+      type="button"
+      onClick={() => { if (href) window.location.href = href; }}
       className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
         active
           ? "bg-white/[0.07] text-white"
@@ -389,3 +396,4 @@ function VerificationRow({
     </div>
   );
 }
+
