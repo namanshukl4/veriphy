@@ -11,6 +11,8 @@ import {
   Users,
 } from "lucide-react";
 
+
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 type Verification = {
   id: number;
   student_id: number | null;
@@ -55,7 +57,7 @@ export default function DashboardPage() {
       }
 
       try {
-        const response = await fetch("http://localhost:8000/verification/", {
+        const response = await fetch(`${API}/verification/`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },

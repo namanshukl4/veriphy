@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -20,7 +20,8 @@ type Result = {
   } | null;
 };
 
-export default function NewCasePage() {
+function NewCaseContent() {
+
   const router = useRouter();
   const params = useSearchParams();
   const [result, setResult] = useState<Result | null>(null);
@@ -139,5 +140,19 @@ export default function NewCasePage() {
         </form>
       </section>
     </main>
+  );
+}
+
+export default function NewCasePage() {
+  return (
+    <Suspense fallback={
+      <main className="min-h-screen bg-[#05070a] p-6 text-white">
+        <section className="mx-auto max-w-2xl">
+          <p className="text-sm text-white/50">Loading case form...</p>
+        </section>
+      </main>
+    }>
+      <NewCaseContent />
+    </Suspense>
   );
 }

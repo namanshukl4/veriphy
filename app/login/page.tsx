@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,8 @@ import {
   UserRound,
 } from "lucide-react";
 
+
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 export default function LoginPage() {
   const router = useRouter();
 
@@ -28,7 +30,7 @@ export default function LoginPage() {
   }
 
   try {
-    const response = await fetch("http://localhost:8000/auth/login", {
+    const response = await fetch(`${API}/auth/login`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -185,7 +187,7 @@ export default function LoginPage() {
 
           {/* Demo information */}
           <div className="mt-5 text-center text-[11px] leading-5 text-white/20">
-            Review environment · Authentication is currently simulated
+            Review environment Â· Authentication is currently simulated
           </div>
         </div>
       </section>
