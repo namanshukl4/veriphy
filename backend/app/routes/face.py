@@ -19,7 +19,14 @@ from app.models.case import Case
 
 
 router = APIRouter(prefix="/face", tags=["Face Verification"])
-face_engine = FaceEngine()
+face_engine = None
+
+
+def get_face_engine():
+    global face_engine
+    if face_engine is None:
+        face_engine = FaceEngine()
+    return face_engine
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 FACE_MATCH_THRESHOLD = float(os.getenv("FACE_MATCH_THRESHOLD", "0.65"))
@@ -55,7 +62,7 @@ async def enroll_face(
             db=db,
             student_id=student_id,
             image_bytes=image_bytes,
-            engine=face_engine,
+            engine=get_face_engine(),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -102,7 +109,7 @@ async def verify_face(
     image_bytes = await read_image(image)
 
     try:
-        query_embedding, query_detection_score = face_engine.extract_embedding(
+        query_embedding, query_detection_score = get_face_engine().extract_embedding(
             image_bytes
         )
     except ValueError as exc:
@@ -238,6 +245,7 @@ async def verify_face(
             "no_match": "No enrolled student met the configured threshold.",
         }[decision],
     }
+
 
 
 
