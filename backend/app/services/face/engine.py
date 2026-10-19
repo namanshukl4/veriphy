@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import cv2
 import numpy as np
@@ -16,7 +16,7 @@ class FaceEngine:
 
         self.app.prepare(
             ctx_id=0,
-            det_size=(640, 640),
+            det_size=(320, 320),
         )
 
     def extract_embedding(
