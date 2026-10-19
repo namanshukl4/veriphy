@@ -1,4 +1,4 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routes.students import router as students_router
@@ -20,6 +20,7 @@ app.add_middleware(
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         "https://project-veriphy-34g0iez53-veriphy1.vercel.app",
+        "https://project-veriphy.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -40,3 +41,4 @@ def health_check():
         "status": "ok",
         "service": "veriphy-api",
     }
+
